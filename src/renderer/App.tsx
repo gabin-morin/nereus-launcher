@@ -10,7 +10,7 @@ import Fullscreen from "./assets/icons/fullscreen.svg"
 import Close from "./assets/icons/close.svg"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './components/ui/dialog'
 
-const API_ORIGIN = 'https://nereus.gabin-morin.fr'
+const API_ORIGIN = 'https://nereus.gabin-morin.com'
 
 type LauncherServer = {
   id: string
