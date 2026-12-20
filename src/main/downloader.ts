@@ -169,7 +169,7 @@ export async function downloadInstance(
         throw new Error('Identifiant d’instance invalide')
     }
 
-    const downloadUrl = `https://nereus.gabin-morin.fr/api/instances/${encodeURIComponent(instanceId)}/download`
+    const downloadUrl = `https://nereus.gabin-morin.com/api/instances/${encodeURIComponent(instanceId)}/download`
     const instanceRoot = path.join(MC_DIR, 'instances', instanceId)
     const instanceDir = path.join(MC_DIR, 'instances', instanceId, 'game')
     const zipPath = path.join(MC_DIR, 'instances', instanceId, 'instance.zip')
