@@ -2,6 +2,7 @@ export interface LaunchOptions {
   username: string
   version: string
   ram: number
+  ramModified?: boolean
   serveur?: {
     ip: string
     port: number
@@ -10,6 +11,7 @@ export interface LaunchOptions {
   id: string
   modloader: string
   modloaderVersion: string
+  javaArgs?: string
   resourcePacks?: string[]
 }
 

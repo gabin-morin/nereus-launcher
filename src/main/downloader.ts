@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'crypto'
 import type { VersionManifest, VersionJson, ProgressEvent } from '../../types'
 import { mkdirSync, existsSync, createWriteStream, writeFileSync, readFileSync, rmSync, readdirSync, statSync, renameSync } from 'fs'
 import extractZip from 'extract-zip'
+import { keepPlayerData, keepPlayerSettings } from './player-settings'
 
 export const MC_DIR = (() => {
     switch (process.platform) {
@@ -226,6 +227,13 @@ export async function downloadInstance(
         await extractZip(tempZipPath, { dir: stagingDir })
 
         if (existsSync(instanceDir)) {
+            await keepPlayerSettings(
+                instanceDir,
+                stagingDir,
+                zipPath,
+                path.join(instanceRoot, `.game-previous-${randomUUID()}`)
+            )
+            await keepPlayerData(instanceDir, stagingDir)
             renameSync(instanceDir, backupDir)
             previousGameMoved = true
         }

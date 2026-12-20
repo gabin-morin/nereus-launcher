@@ -2,9 +2,15 @@ import { spawn } from 'child_process'
 import path from 'path'
 import fs from 'fs'
 import os from 'os'
+import log from 'electron-log'
 import { getOfflineProfile } from './auth'
 import { findJavaExec, MC_DIR } from './downloader'
+import { resolveJavaArgs } from './java-args'
 import type { LaunchOptions, VersionJson } from '../../types'
+
+// Un arrêt de Java dans ce délai est considéré comme un échec de démarrage
+const STARTUP_WINDOW_MS = 5000
+const MAX_STARTUP_OUTPUT = 4000
 
 export async function launchMinecraft(
   opts: LaunchOptions,
@@ -47,13 +53,14 @@ export async function launchMinecraft(
   fs.mkdirSync(gameDir, { recursive: true })
   fs.mkdirSync(nativesDir, { recursive: true })
 
+  const { memoryArgs, instanceArgs } = resolveJavaArgs(opts.javaArgs ?? '', ram, opts.ramModified ?? false)
 
   const args: string[] = [
     ...(process.platform === 'darwin' ? ['-XstartOnFirstThread'] : []),
-    `-Xmx${ram}G`,
-    `-Xms512M`,
+    ...memoryArgs,
     `-Djava.library.path=${nativesDir}`,
     '-cp', classpath,
+    ...instanceArgs,
     mainClass,
     '--username', currentProfile.username,
     '--uuid', currentProfile.uuid,
@@ -124,6 +131,13 @@ export async function launchMinecraft(
   java.stdout?.on('data', (d: Buffer) => console.log('[MC]', d.toString().trim()))
   java.stderr?.on('data', (d: Buffer) => console.error('[MC]', d.toString().trim()))
 
+  let startupOutput = ''
+  const collectOutput = (d: Buffer) => {
+    if (startupOutput.length < MAX_STARTUP_OUTPUT) startupOutput += d.toString()
+  }
+  java.stdout?.on('data', collectOutput)
+  java.stderr?.on('data', collectOutput)
+
   let started = false
   java.once('spawn', () => {
     started = true
@@ -137,6 +151,25 @@ export async function launchMinecraft(
   await new Promise<void>((resolve, reject) => {
     java.once('spawn', resolve)
     java.once('error', reject)
+  })
+
+  await new Promise<void>((resolve, reject) => {
+    const onEarlyClose = (code: number | null) => {
+      clearTimeout(timer)
+      const output = startupOutput.split(currentProfile.accessToken).join('***').trim()
+      const message = `Java s'est arrêté au démarrage (code ${code})\n${output}`
+      log.error('[MC]', message)
+      reject(new Error(message))
+    }
+
+    const timer = setTimeout(() => {
+      java.off('close', onEarlyClose)
+      java.stdout?.off('data', collectOutput)
+      java.stderr?.off('data', collectOutput)
+      resolve()
+    }, STARTUP_WINDOW_MS)
+
+    java.once('close', onEarlyClose)
   })
 }
 

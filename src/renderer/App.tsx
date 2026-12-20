@@ -24,6 +24,7 @@ type ApiInstance = {
   minecraftVersion: string
   loader: string
   loaderVersion: string | null
+  javaArgs?: string
   thumbnailUrl: string | null
   servers: LauncherServer[]
 }
@@ -34,6 +35,7 @@ type LauncherInstance = {
   version: string
   modloader: string
   modloaderVersion: string | null
+  javaArgs: string
   thumbnailUrl: string | null
   servers: LauncherServer[]
 }
@@ -42,6 +44,7 @@ type LauncherInstance = {
 export default function App() {
   const [username, setUsername] = useState('')
   const [ram, setRam] = useState(4)
+  const [ramModified, setRamModified] = useState(false)
   const [status, setStatus] = useState('')
   const [percent, setPercent] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -81,6 +84,7 @@ export default function App() {
         version: instance.minecraftVersion,
         modloader: instance.loader.toLowerCase(),
         modloaderVersion: instance.loaderVersion,
+        javaArgs: instance.javaArgs ?? "",
         thumbnailUrl: instance.thumbnailUrl
           ? new URL(instance.thumbnailUrl, API_ORIGIN).toString()
           : null,
@@ -139,6 +143,29 @@ export default function App() {
     })
   }, [])
 
+  // javaArgs n'est pas versionné avec l'archive : on relit l'API à chaque lancement
+  const refreshJavaArgs = async (instance: LauncherInstance): Promise<string> => {
+    try {
+      const res = await fetch(`${API_ORIGIN}/api/instances`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!res.ok) throw new Error(`Réponse ${res.status}`)
+
+      const data = await res.json() as { instances: ApiInstance[] }
+      const latest = data.instances.find(i => i.id === instance.id)
+      if (!latest) return instance.javaArgs
+
+      const javaArgs = latest.javaArgs ?? ""
+      setInstances(current => current.map(i => i.id === instance.id ? { ...i, javaArgs } : i))
+      setSelectedInstance(current => current?.id === instance.id ? { ...current, javaArgs } : current)
+      return javaArgs
+    } catch (error) {
+      console.error("Paramètres Java non actualisés, dernière valeur connue utilisée :", error)
+      return instance.javaArgs
+    }
+  }
+
   const checkUsername = () => {
     if (!username || username.trim().length < 2 || username.includes(' ')) return alert('Entre un pseudo valide !')
     window.launcher.saveOfflineAuth(username.trim())
@@ -163,6 +190,7 @@ export default function App() {
         username: username.trim(),
         version: selectedInstance.version,
         ram,
+        ramModified,
         serveur: {
           ip: server.ip,
           port: server.port
@@ -170,7 +198,8 @@ export default function App() {
         profile,
         id: selectedInstance.id,
         modloader: selectedInstance.modloader,
-        modloaderVersion: selectedInstance.modloaderVersion ?? ""
+        modloaderVersion: selectedInstance.modloaderVersion ?? "",
+        javaArgs: await refreshJavaArgs(selectedInstance)
       })
 
       if (!result.success) {
@@ -313,7 +342,7 @@ export default function App() {
               </SelectContent>
             </Select>}
             <p className='text-white'>Ram</p>
-            <input className='text-white bg-primary rounded-lg px-2 py-1.25' value={ram} type="number" onChange={e => setRam(+e.target.value)} placeholder="RAM (MB)" />
+            <input className='text-white bg-primary rounded-lg px-2 py-1.25' value={ram} type="number" onChange={e => { setRam(+e.target.value); setRamModified(true) }} placeholder="RAM (MB)" />
           </div>
 
           <div className='px-12 w-full flex text-white flex-col justify-center gap-5'>
